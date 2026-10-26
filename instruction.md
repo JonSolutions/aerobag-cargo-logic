@@ -1,0 +1,17 @@
+Hey, could someone look at AeroBag when you get a chance? I work the gate desk and a handful of these bugs are genuinely causing friction with passengers.
+
+A traveler tried checking a bag that would bring the flight's cargo hold to exactly its rated capacity, and the system turned her away for exceeding the limit. It didn't exceed anything. Filling the hold to precisely its capacity is supposed to be allowed, since that's what the capacity number is for in the first place.
+
+Our overage fee math has a real problem too. Every passenger gets a free baggage allowance before the per-kilogram overage rate kicks in, and I checked in two passengers on the same flight, each with a 25kg bag against our standard 20kg allowance. The dashboard showed a combined overage fee of $599.70 at our $19.99 rate. My own math says each passenger should get their own allowance applied to their own bag, which would put the true combined fee at $199.90, so something about how that allowance gets shared across the flight is charging for weight that should be free.
+
+A passenger canceled her check-in last week, and her bag weight is still counting against the flight's cargo total days later, as if she'd never canceled at all. Once a passenger cancels, their bag weight needs to actually leave the cargo total, not just disappear from the manifest while still silently counting against capacity. Watching a cancellation happen live is its own separate issue: when a gate agent actually clicks cancel, the passenger's row just sits there on screen until somebody thinks to refresh the page, even though the cancellation itself already went through fine on the backend.
+
+The button for deleting an empty flight from the board does nothing at all, no matter how many times it gets pressed, when it should remove the flight from the dashboard entirely. We've had a canceled flight sitting there for a week because of it. One of the gate agents has a mouse that double-clicks on its own, and that's actually how we found out a single attempt to check in a passenger can register as two separate check-ins instead of one.
+
+The passenger manifest cuts off after a handful of names with no way to scroll and see the rest, which is a genuine problem when an agent needs to check whether a specific passenger's bag is actually on the flight. That list should scroll instead of just clipping the entries off silently.
+
+The flight-rename feature is letting people create duplicate flight numbers on the board. I created a flight numbered "AB100," then created a second one also numbered "ab100" with different capitalization, and the system let both exist side by side, which makes it genuinely hard to tell which one an agent is actually looking at. A flight number is supposed to be unique across the board, not something two flights can share just because the capitalization differs. The rename feature has the same hole in it: renaming an unrelated flight to match a number that was already in use went through without any complaint, leaving two flights with identical numbers again. Renaming a flight back to the exact number it already has should still work fine though, since that isn't actually a naming conflict with anything.
+
+<img src="/app/problem_assets/broken.png" alt="the passenger manifest cut off with no scrollbar, hiding later names" width="900" />
+
+<img src="/app/problem_assets/target.png" alt="the same manifest scrolled to reveal names that were previously unreachable" width="900" />

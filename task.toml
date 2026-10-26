@@ -1,0 +1,41 @@
+schema_version = "1.1"
+
+[task]
+name = "aerobag/cargo-logic-defects"
+description = "AeroBag is a flight cargo and baggage tracking tool built around per-flight weight capacity and a per-passenger overage fee. Each passenger carries their own free baggage allowance before overage charges apply to their bag specifically, and gate agents track what is checked in and how much a flight owes in overage fees. A cluster of real complaints exposed how far the underlying logic had drifted from what the product is meant to do: the free baggage allowance is applied once to a flight's total cargo weight instead of separately to each passenger's own bag, so two passengers each comfortably within their own individual allowance can be billed as if their combined weight shared a single allowance, producing a dramatically inflated overage fee. A bag that brings a flight's cargo load exactly to its capacity is rejected as if it exceeded that capacity, a canceled passenger's bag weight keeps counting toward the flight's active cargo total instead of being excluded once canceled, canceling a passenger through the UI does not refresh the manifest until the page is manually reloaded even though the cancellation succeeds on the backend, deleting a flight silently does nothing because the route compares a string ID against a numeric one, rapidly double-clicking a check-in button logs the same passenger twice, a long passenger manifest gets silently clipped instead of scrolling, and the flight-rename feature allows a flight to be created or renamed to a flight number that another flight already has, with no uniqueness check on either action."
+authors = [{ name = "Morgan Ellis" }]
+keywords = ["react", "express", "aviation", "full-stack", "boundary-condition", "layout", "race-condition"]
+
+[metadata]
+category = "bug-fix"
+task_family = "full-stack-defect-bundle"
+source_repo = "aerobag"
+base_commit = "2ca9bef91de146bcb060780fc2f3fe6333ee218b"
+fail_to_pass_count = 9
+pass_to_pass_count = 3
+skipped_meta_files = []
+
+[verifier]
+timeout_sec = 600.0
+user = "root"
+
+[verifier.env]
+
+[agent]
+timeout_sec = 1800.0
+user = "root"
+
+[solution]
+
+[solution.env]
+
+[environment]
+build_timeout_sec = 1200.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+gpus = 0
+gpu_types = []
+allow_internet = true
+
+[environment.env]

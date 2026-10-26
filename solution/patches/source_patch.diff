@@ -1,0 +1,130 @@
+diff --git a/backend/server.js b/backend/server.js
+index 1fd092b..261018a 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -22,22 +22,26 @@ function isFlightNumTakenByAnotherFlight(flightNum, excludeId) {
+   return flights.some((f) => f.id !== excludeId && f.flightNum.toLowerCase() === lower);
+ }
+ 
++/**
++ * Enrich a flight with its current active cargo weight and total
++ * overage fees, computed from its active (non-canceled) passengers.
++ * Each passenger carries their own free baggage allowance before
++ * overage charges apply to that passenger's bag specifically.
++ */
+ function enrichFlight(flight) {
++  const activePassengers = flight.passengers.filter((p) => !p.canceled);
+   let currentCargoKg = 0;
+-  let totalRawWeight = 0;
+-  flight.passengers.forEach((p) => {
++  let totalOverageFees = 0;
++  activePassengers.forEach((p) => {
+     currentCargoKg += p.bagWeightKg;
+-    if (!p.canceled) {
+-      totalRawWeight += p.bagWeightKg;
+-    }
++    const overageKg = Math.max(0, p.bagWeightKg - FREE_ALLOWANCE_KG);
++    totalOverageFees += flight.feePerOverKg * overageKg;
+   });
+-  const overageKg = Math.max(0, totalRawWeight - FREE_ALLOWANCE_KG);
+-  const totalOverageFees = Math.round(flight.feePerOverKg * overageKg * 100) / 100;
+   return {
+     ...flight,
+     currentCargoKg,
+-    totalOverageFees,
+-    passengers: flight.passengers.filter((p) => !p.canceled)
++    totalOverageFees: Math.round(totalOverageFees * 100) / 100,
++    passengers: activePassengers
+   };
+ }
+ 
+@@ -52,6 +56,9 @@ app.post('/api/flights', (req, res) => {
+   if (!flightNum || !Number.isFinite(maxCargoKg) || maxCargoKg <= 0 || !Number.isFinite(feePerOverKg) || feePerOverKg < 0) {
+     return res.status(400).json({ error: 'a flight number, a positive cargo capacity, and a non-negative fee are required' });
+   }
++  if (isFlightNumTakenByAnotherFlight(flightNum, null)) {
++    return res.status(400).json({ error: 'a flight with this number already exists' });
++  }
+   const newFlight = { id: nextFlightId++, flightNum, maxCargoKg, feePerOverKg, passengers: [] };
+   flights.push(newFlight);
+   res.status(201).json(enrichFlight(newFlight));
+@@ -67,12 +74,15 @@ app.put('/api/flights/:id/rename', (req, res) => {
+   if (!newFlightNum) {
+     return res.status(400).json({ error: 'a flight number is required' });
+   }
++  if (isFlightNumTakenByAnotherFlight(newFlightNum, id)) {
++    return res.status(400).json({ error: 'a flight with this number already exists' });
++  }
+   flight.flightNum = newFlightNum;
+   res.status(200).json(enrichFlight(flight));
+ });
+ 
+ app.delete('/api/flights/:id', (req, res) => {
+-  const id = req.params.id;
++  const id = Number(req.params.id);
+   const index = flights.findIndex((f) => f.id === id);
+   if (index === -1) {
+     return res.status(404).json({ error: `no flight with id ${id}` });
+@@ -97,7 +107,10 @@ app.post('/api/flights/:id/passengers', (req, res) => {
+     .filter((p) => !p.canceled)
+     .reduce((sum, p) => sum + p.bagWeightKg, 0);
+ 
+-  if (currentLoad + bagWeightKg >= flight.maxCargoKg) {
++  // A bag that brings the flight's cargo load up to exactly its
++  // capacity must be accepted -- only a bag that would exceed capacity
++  // should be rejected.
++  if (currentLoad + bagWeightKg > flight.maxCargoKg) {
+     return res.status(400).json({ error: 'exceeds flight cargo capacity' });
+   }
+ 
+diff --git a/frontend/src/App.css b/frontend/src/App.css
+index 08ab7d9..f4f266c 100644
+--- a/frontend/src/App.css
++++ b/frontend/src/App.css
+@@ -57,7 +57,7 @@ body {
+ 
+ .manifest-list {
+   max-height: 120px;
+-  overflow: hidden;
++  overflow-y: auto;
+   background: #f7fafc;
+   border: 1px solid #e2e8f0;
+   border-radius: 6px;
+diff --git a/frontend/src/App.js b/frontend/src/App.js
+index 4235b8c..d1f705a 100644
+--- a/frontend/src/App.js
++++ b/frontend/src/App.js
+@@ -1,13 +1,20 @@
+-import React, { useCallback, useEffect, useState } from 'react';
++import React, { useCallback, useEffect, useRef, useState } from 'react';
+ import * as api from './api';
+ import './App.css';
+ 
+ function FlightCard({ flight, passengerForm, onFormChange, onDeleteFlight, onRenameFlight, onAddPassenger, onCancelPassenger }) {
++  const isAddingRef = useRef(false);
+   const [renameValue, setRenameValue] = useState(flight.flightNum);
+ 
+   async function handleAddSubmit(e) {
+     e.preventDefault();
+-    await onAddPassenger(flight.id);
++    if (isAddingRef.current) return;
++    isAddingRef.current = true;
++    try {
++      await onAddPassenger(flight.id);
++    } finally {
++      isAddingRef.current = false;
++    }
+   }
+ 
+   async function handleRenameSubmit(e) {
+@@ -155,6 +162,10 @@ export default function App() {
+     setError('');
+     try {
+       await api.cancelPassenger(flightId, passengerId);
++      // Canceling a passenger changes both the flight's active cargo
++      // weight and the overage fee estimate, so the whole flight list
++      // is refreshed after it.
++      await fetchFlights();
+     } catch (err) {
+       setError(err.message);
+     }
